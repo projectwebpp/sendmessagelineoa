@@ -1,0 +1,8 @@
+{
+  "name": "sendmessagelineoa-windows-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local Chrome automation bridge for LINE OA Manager",
+  "scripts": { "start": "node agent.js" },
+  "dependencies": { "playwright": "^1.57.0" }
+}
