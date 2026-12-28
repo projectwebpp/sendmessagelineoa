@@ -84,31 +84,36 @@ export default function Home() {
     setNotice('คัดลอกข้อความแล้ว');
   }
 
+  async function copyImage() {
+    if (!active?.imageData) { setNotice('รายการนี้ยังไม่มีรูปภาพ'); return; }
+    try {
+      if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') throw new Error('Clipboard image is not supported');
+      const blob = await (await fetch(active.imageData)).blob();
+      await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
+      setNotice('คัดลอกรูปภาพแล้ว · ไปที่ช่องข้อความใน LINE OA Manager แล้วกด Ctrl+V เพื่อวางรูป');
+    } catch {
+      downloadImage();
+      setNotice('เบราว์เซอร์ไม่อนุญาตให้คัดลอกรูปภาพ จึงดาวน์โหลดไฟล์แทน กรุณาแนบไฟล์ใน LINE OA Manager');
+    }
+  }
+
   async function prepareAndOpenLine() {
     if (!active) return;
     // Open the manager directly from the click event so popup blockers are less likely to block it.
     window.open(LINE_URL, '_blank', 'noopener,noreferrer');
-    if (active.imageData) {
-      const a = document.createElement('a');
-      a.href = active.imageData;
-      a.download = active.imageName || 'line-image';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    }
     if (active.text.trim()) {
       try {
         await navigator.clipboard.writeText(active.text);
         setNotice(active.imageData
-          ? 'เปิด LINE OA Manager แล้ว · คัดลอกข้อความและดาวน์โหลดรูปภาพเรียบร้อย กรุณาเลือกแชทและกดส่ง'
-          : 'เปิด LINE OA Manager แล้ว · คัดลอกข้อความเรียบร้อย กรุณาเลือกแชทและกดส่ง');
+          ? 'เปิด LINE OA Manager แล้ว · คัดลอกข้อความแล้ว เลือกแชทและกด Ctrl+V จากนั้นกด “คัดลอกรูปภาพ” เพื่อวางรูป'
+          : 'เปิด LINE OA Manager แล้ว · คัดลอกข้อความแล้ว เลือกแชทและกด Ctrl+V');
       } catch {
         setNotice('เปิด LINE OA Manager แล้ว แต่คัดลอกข้อความไม่สำเร็จ กรุณากด “คัดลอกข้อความ” อีกครั้ง');
       }
     } else if (active.imageData) {
-      setNotice('เปิด LINE OA Manager แล้ว · ดาวน์โหลดรูปภาพเรียบร้อย กรุณาเลือกแชทและแนบรูปเพื่อส่ง');
+      setNotice('เปิด LINE OA Manager แล้ว · เลือกแชท จากนั้นกด “คัดลอกรูปภาพ” เพื่อวางรูปในช่องข้อความ');
     } else {
-      setNotice('เปิด LINE OA Manager แล้ว แต่รายการนี้ยังไม่มีข้อความหรือรูปภาพ');
+      setNotice('รายการนี้ยังไม่มีข้อความหรือรูปภาพ');
     }
   }
 
@@ -147,7 +152,7 @@ export default function Home() {
       <div className="top-actions"><button className="btn btn-light" onClick={exportBackup}>↓ สำรองข้อมูล</button><label className="btn btn-light file-label">↑ นำเข้า JSON<input type="file" accept="application/json,.json" onChange={importBackup} hidden /></label><a className="btn btn-green" href={LINE_URL} target="_blank" rel="noreferrer">เปิด LINE OA Manager ↗</a></div>
     </header>
 
-    <section className="intro"><div><div className="eyebrow">เครื่องมือเตรียมข้อความก่อนส่ง</div><h1>จัดชุดข้อความ <span>ส่ง LINE OA</span></h1><p>เตรียมข้อความและรูปภาพหลายรายการ แล้วคัดลอกหรือดาวน์โหลดเพื่อส่งด้วยตนเอง</p></div><div className="stats"><div><b>{items.length}</b><small>ข้อความทั้งหมด</small></div><div><b>{totalImages}</b><small>รูปภาพแนบ</small></div></div></section>
+    <section className="intro"><div><div className="eyebrow">เครื่องมือเตรียมข้อความก่อนส่ง</div><h1>จัดชุดข้อความ <span>ส่ง LINE OA</span></h1><p>เตรียมข้อความและรูปภาพ แล้วคัดลอกไปวางใน LINE OA Manager ด้วยตนเอง</p></div><div className="stats"><div><b>{items.length}</b><small>ข้อความทั้งหมด</small></div><div><b>{totalImages}</b><small>รูปภาพแนบ</small></div></div></section>
 
     <div className="notice"><span>ⓘ</span> เครื่องมือนี้ไม่ส่งข้อความอัตโนมัติ และไม่เชื่อมต่อ LINE Messaging API — คุณเป็นผู้เลือกแชทและกดส่งใน LINE OA Manager เอง</div>
 
@@ -162,10 +167,10 @@ export default function Home() {
         <div className="image-section"><div className="image-title"><div><b>รูปภาพประกอบ</b><small>แนบรูปภาพได้ 1 รูปต่อรายการ (สูงสุด 8 MB)</small></div><button className="btn btn-light" onClick={() => fileRef.current?.click()}>＋ เลือกรูปภาพ</button><input ref={fileRef} type="file" accept="image/*" hidden onChange={attachImage} /></div>
           {active?.imageData ? <div className="image-preview"><img src={active.imageData} alt="ตัวอย่างรูปภาพแนบ"/><div className="image-detail"><b>{active.imageName}</b><small>พร้อมใช้งาน</small><div className="image-actions"><button onClick={downloadImage}>↓ ดาวน์โหลดรูป</button><button onClick={() => updateActive({ imageData: undefined, imageName: undefined, imageType: undefined })}>นำรูปออก</button></div></div></div> : <button className="dropzone" onClick={() => fileRef.current?.click()}><span>▧</span><b>คลิกเพื่อเลือกรูปภาพ</b><small>PNG, JPG, WEBP รองรับไฟล์ไม่เกิน 8 MB</small></button>}
         </div>
-        <div className="editor-bottom"><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="btn btn-light" onClick={() => void copyText()}>▣ คัดลอกข้อความ</button><button className="btn btn-green" onClick={() => void prepareAndOpenLine()}>↗ เตรียมส่งรายการนี้</button></div><span>คุณต้องเลือกแชทและกดส่งใน LINE OA เอง</span></div>
+        <div className="editor-bottom"><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="btn btn-light" onClick={() => void copyText()}>▣ คัดลอกข้อความ</button><button className="btn btn-green" onClick={() => void prepareAndOpenLine()}>↗ เตรียมส่งรายการนี้</button></div><span>เลือกแชท วางข้อความ/รูป แล้วกดส่งเอง</span></div>
       </section>
 
-      <aside className="guide"><div className="guide-icon">↗</div><h3>วิธีใช้งาน</h3><ol><li><b>เตรียมรายการ</b><span>เพิ่มข้อความและแนบรูปภาพตามลำดับที่ต้องการ</span></li><li><b>กดเตรียมส่งรายการนี้</b><span>ระบบจะเปิด LINE OA Manager คัดลอกข้อความ และดาวน์โหลดรูปให้</span></li><li><b>เลือกแชทและกดส่ง</b><span>กลับไปที่ LINE OA Manager เลือกแชท วางข้อความ แนบรูป แล้วกดส่งด้วยตนเอง</span></li><li><b>เปลี่ยนแชท</b><span>หากต้องการส่งให้แชทอื่น ให้เปลี่ยนแชทและเริ่มชุดงานใหม่</span></li></ol><a className="btn btn-green guide-link" href={LINE_URL} target="_blank" rel="noreferrer">ไปที่ LINE OA Manager ↗</a><div className="privacy"><b>🔒 ความเป็นส่วนตัว</b><p>ข้อมูลและรูปภาพจัดเก็บใน IndexedDB บนเบราว์เซอร์ของคุณ ไม่มีการอัปโหลดไปยังฐานข้อมูลภายนอก</p></div></aside>
+      <aside className="guide"><div className="guide-icon">↗</div><h3>วิธีใช้งาน</h3><ol><li><b>เตรียมรายการ</b><span>เพิ่มข้อความและแนบรูปภาพตามลำดับที่ต้องการ</span></li><li><b>กดเตรียมส่งรายการนี้</b><span>ระบบจะเปิด LINE OA Manager คัดลอกข้อความไปยังคลิปบอร์ด</span></li><li><b>เลือกแชทและกดส่ง</b><span>เลือกแชท วางข้อความด้วย Ctrl+V แล้วกด “คัดลอกรูปภาพ” จากเว็บนี้เพื่อวางรูป (Ctrl+V) จากนั้นกดส่งเอง</span></li><li><b>เปลี่ยนแชท</b><span>หากต้องการส่งให้แชทอื่น ให้เปลี่ยนแชทและเริ่มชุดงานใหม่</span></li></ol><a className="btn btn-green guide-link" href={LINE_URL} target="_blank" rel="noreferrer">ไปที่ LINE OA Manager ↗</a><div className="privacy"><b>🔒 ความเป็นส่วนตัว</b><p>ข้อมูลและรูปภาพจัดเก็บใน IndexedDB บนเบราว์เซอร์ของคุณ ไม่มีการอัปโหลดไปยังฐานข้อมูลภายนอก</p></div></aside>
     </section>
     <footer>Send Message LINE OA <span>พัฒนาโดย: นายธีรพงศ์ พรหมวัง</span></footer>
     {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice('')}>×</button></div>}
