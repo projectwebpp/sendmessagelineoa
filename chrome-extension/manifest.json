@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "LINE OA Helper - Send Message",
+  "version": "0.1.0",
+  "description": "ตัวช่วยตรวจสอบและเตรียมส่งข้อความผ่าน LINE OA Manager",
+  "permissions": [
+    "activeTab",
+    "clipboardWrite",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://manager.line.biz/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "LINE OA Helper"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://manager.line.biz/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
