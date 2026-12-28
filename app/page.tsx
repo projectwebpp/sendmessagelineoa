@@ -84,6 +84,34 @@ export default function Home() {
     setNotice('คัดลอกข้อความแล้ว');
   }
 
+  async function prepareAndOpenLine() {
+    if (!active) return;
+    // Open the manager directly from the click event so popup blockers are less likely to block it.
+    window.open(LINE_URL, '_blank', 'noopener,noreferrer');
+    if (active.imageData) {
+      const a = document.createElement('a');
+      a.href = active.imageData;
+      a.download = active.imageName || 'line-image';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+    if (active.text.trim()) {
+      try {
+        await navigator.clipboard.writeText(active.text);
+        setNotice(active.imageData
+          ? 'เปิด LINE OA Manager แล้ว · คัดลอกข้อความและดาวน์โหลดรูปภาพเรียบร้อย กรุณาเลือกแชทและกดส่ง'
+          : 'เปิด LINE OA Manager แล้ว · คัดลอกข้อความเรียบร้อย กรุณาเลือกแชทและกดส่ง');
+      } catch {
+        setNotice('เปิด LINE OA Manager แล้ว แต่คัดลอกข้อความไม่สำเร็จ กรุณากด “คัดลอกข้อความ” อีกครั้ง');
+      }
+    } else if (active.imageData) {
+      setNotice('เปิด LINE OA Manager แล้ว · ดาวน์โหลดรูปภาพเรียบร้อย กรุณาเลือกแชทและแนบรูปเพื่อส่ง');
+    } else {
+      setNotice('เปิด LINE OA Manager แล้ว แต่รายการนี้ยังไม่มีข้อความหรือรูปภาพ');
+    }
+  }
+
   function exportBackup() {
     const blob = new Blob([JSON.stringify({ app: 'sendmessagelineoa', version: 1, exportedAt: new Date().toISOString(), items }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -134,7 +162,7 @@ export default function Home() {
         <div className="image-section"><div className="image-title"><div><b>รูปภาพประกอบ</b><small>แนบรูปภาพได้ 1 รูปต่อรายการ (สูงสุด 8 MB)</small></div><button className="btn btn-light" onClick={() => fileRef.current?.click()}>＋ เลือกรูปภาพ</button><input ref={fileRef} type="file" accept="image/*" hidden onChange={attachImage} /></div>
           {active?.imageData ? <div className="image-preview"><img src={active.imageData} alt="ตัวอย่างรูปภาพแนบ"/><div className="image-detail"><b>{active.imageName}</b><small>พร้อมใช้งาน</small><div className="image-actions"><button onClick={downloadImage}>↓ ดาวน์โหลดรูป</button><button onClick={() => updateActive({ imageData: undefined, imageName: undefined, imageType: undefined })}>นำรูปออก</button></div></div></div> : <button className="dropzone" onClick={() => fileRef.current?.click()}><span>▧</span><b>คลิกเพื่อเลือกรูปภาพ</b><small>PNG, JPG, WEBP รองรับไฟล์ไม่เกิน 8 MB</small></button>}
         </div>
-        <div className="editor-bottom"><button className="btn btn-light" onClick={() => void copyText()}>▣ คัดลอกข้อความ</button><span>บันทึกอัตโนมัติในเบราว์เซอร์</span></div>
+        <div className="editor-bottom"><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="btn btn-light" onClick={() => void copyText()}>▣ คัดลอกข้อความ</button><button className="btn btn-green" onClick={() => void prepareAndOpenLine()}>↗ เตรียมส่งรายการนี้</button></div><span>คุณต้องเลือกแชทและกดส่งใน LINE OA เอง</span></div>
       </section>
 
       <aside className="guide"><div className="guide-icon">↗</div><h3>วิธีใช้งาน</h3><ol><li><b>เตรียมรายการ</b><span>เพิ่มข้อความและแนบรูปภาพตามลำดับที่ต้องการ</span></li><li><b>เปิด LINE OA Manager</b><span>เลือกแชทปลายทางที่ต้องการส่ง</span></li><li><b>คัดลอกและส่ง</b><span>คัดลอกข้อความ ดาวน์โหลดรูป แล้วส่งทีละรายการ</span></li><li><b>เปลี่ยนแชท</b><span>หากต้องการส่งให้แชทอื่น ให้เปลี่ยนแชทและเริ่มชุดงานใหม่</span></li></ol><a className="btn btn-green guide-link" href={LINE_URL} target="_blank" rel="noreferrer">ไปที่ LINE OA Manager ↗</a><div className="privacy"><b>🔒 ความเป็นส่วนตัว</b><p>ข้อมูลและรูปภาพจัดเก็บใน IndexedDB บนเบราว์เซอร์ของคุณ ไม่มีการอัปโหลดไปยังฐานข้อมูลภายนอก</p></div></aside>
