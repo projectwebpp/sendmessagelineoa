@@ -1,42 +1,17 @@
 (() => {
-  if (window.__lineOaHelperInstalled) return;
-  window.__lineOaHelperInstalled = true;
-
-  const isVisible = (el) => {
-    const style = getComputedStyle(el);
-    const rect = el.getBoundingClientRect();
-    return style.display !== "none" && style.visibility !== "hidden" &&
-      rect.width > 0 && rect.height > 0;
-  };
-
-  const describe = (el) => ({
-    tag: el.tagName.toLowerCase(),
-    role: el.getAttribute("role") || "",
-    ariaLabel: el.getAttribute("aria-label") || "",
-    placeholder: el.getAttribute("placeholder") || "",
-    title: el.getAttribute("title") || "",
-    text: (el.innerText || el.value || "").trim().slice(0, 100),
-    type: el.getAttribute("type") || "",
-    contenteditable: el.getAttribute("contenteditable") || "",
-    selectorHint: el.id ? "#" + el.id : (el.getAttribute("data-testid") ? '[data-testid="' + el.getAttribute("data-testid") + '"]' : el.tagName.toLowerCase())
-  });
-
-  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    if (message?.type !== "LINE_OA_INSPECT") return;
-    try {
-      const candidates = [...document.querySelectorAll(
-        'input,textarea,button,[role="button"],[contenteditable="true"],[role="textbox"],[data-testid]'
-      )].filter(isVisible).slice(0, 160);
-      const report = {
-        url: location.href,
-        title: document.title,
-        pageText: (document.body?.innerText || "").slice(0, 5000),
-        controls: candidates.map(describe)
-      };
-      sendResponse({ ok: true, report });
-    } catch (error) {
-      sendResponse({ ok: false, error: String(error) });
-    }
-    return true;
-  });
+ if(window.__lineOaHelperInstalled)return; window.__lineOaHelperInstalled=true;
+ const visible=e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect();return s.display!=="none"&&s.visibility!=="hidden"&&r.width>0&&r.height>0};
+ const label=e=>[e.getAttribute("aria-label"),e.title,e.getAttribute("placeholder"),e.innerText,e.value].filter(Boolean).join(" ").trim();
+ const editors=()=>[...document.querySelectorAll('[contenteditable="true"],textarea,[role="textbox"],input:not([type]),input[type="text"]')].filter(visible).filter(e=>!/ค้นหา|search/i.test(label(e)));
+ const composer=()=>editors().sort((a,b)=>b.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom)[0]||null;
+ const sendButton=()=>[...document.querySelectorAll('button,[role="button"]')].filter(visible).filter(e=>/^(ส่ง|send|ส่งข้อความ|send message)$/i.test(label(e))||/^(ส่ง|send)$/i.test((e.innerText||"").trim())).sort((a,b)=>b.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom)[0]||null;
+ const inspect=()=>({url:location.href,title:document.title,pageText:(document.body?.innerText||"").slice(0,3500),composerCandidates:editors().map(e=>({tag:e.tagName.toLowerCase(),role:e.getAttribute("role")||"",placeholder:e.getAttribute("placeholder")||"",ariaLabel:e.getAttribute("aria-label")||"",contenteditable:e.getAttribute("contenteditable")||"",y:Math.round(e.getBoundingClientRect().y)})),sendButtons:[...document.querySelectorAll('button,[role="button"]')].filter(visible).map(label).filter(t=>/ส่ง|send/i.test(t)).slice(-15),imageInputs:[...document.querySelectorAll('input[type="file"]')].map(e=>({accept:e.accept,multiple:e.multiple}))});
+ const setText=(e,v)=>{e.focus();if(e.isContentEditable||e.getAttribute("contenteditable")==="true")e.replaceChildren(document.createTextNode(v));else{const p=e.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;const s=Object.getOwnPropertyDescriptor(p,"value")?.set;s?s.call(e,v):e.value=v;}e.dispatchEvent(new InputEvent("input",{bubbles:true,inputType:"insertText",data:v}));e.dispatchEvent(new Event("change",{bubbles:true}));};
+ chrome.runtime.onMessage.addListener((m,s,reply)=>{try{
+  if(m?.type==="LINE_OA_INSPECT"){reply({ok:true,report:inspect()});return true;}
+  if(m?.type==="LINE_OA_PREPARE"){const box=composer();if(!box)return reply({ok:false,error:"ไม่พบช่องพิมพ์ข้อความในแชตที่เปิดอยู่"});if(!m.text&&!m.image)return reply({ok:false,error:"กรุณาพิมพ์ข้อความหรือเลือกรูปภาพ"});if(m.text)setText(box,m.text);
+   if(m.image){const input=[...document.querySelectorAll('input[type="file"]')].find(e=>!e.accept||/image|\*/i.test(e.accept));if(!input)return reply({ok:false,error:"ไม่พบช่องแนบรูปภาพในหน้า LINE OA"});const bytes=Uint8Array.from(atob(m.image.data),c=>c.charCodeAt(0));const f=new File([bytes],m.image.name,{type:m.image.type||"image/png"});const d=new DataTransfer();d.items.add(f);input.files=d.files;input.dispatchEvent(new Event("change",{bubbles:true}));input.dispatchEvent(new Event("input",{bubbles:true}));}
+   reply({ok:true,message:"เตรียมข้อมูลในแชตปัจจุบันแล้ว",diagnostics:inspect()});return true;}
+  if(m?.type==="LINE_OA_SEND"){const b=sendButton();if(!b)return reply({ok:false,error:"ไม่พบปุ่มส่งที่ระบุได้อย่างปลอดภัย"});if(!m.confirmed)return reply({ok:false,error:"ต้องยืนยันก่อนส่ง"});b.click();reply({ok:true,message:"สั่งคลิกปุ่มส่งแล้ว กรุณาตรวจสอบสถานะใน LINE OA Manager"});return true;}
+ }catch(e){reply({ok:false,error:String(e)});}return true;});
 })();
