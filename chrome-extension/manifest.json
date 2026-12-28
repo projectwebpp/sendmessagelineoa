@@ -5,7 +5,8 @@
   "description": "ตัวช่วยตรวจสอบและเตรียมส่งข้อความผ่าน LINE OA Manager",
   "permissions": [
     "activeTab",
-    "clipboardWrite"
+    "clipboardWrite",
+    "scripting"
   ],
   "host_permissions": [
     "https://manager.line.biz/*"
