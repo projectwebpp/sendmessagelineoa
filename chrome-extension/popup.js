@@ -1,50 +1,5 @@
-const statusEl = document.getElementById("status");
-const resultEl = document.getElementById("result");
-const messageEl = document.getElementById("message");
-const imageEl = document.getElementById("image");
-const previewEl = document.getElementById("preview");
-let lastReport = null;
-
-imageEl.addEventListener("change", () => {
-  const file = imageEl.files?.[0];
-  previewEl.textContent = file ? `เลือกไฟล์: ${file.name} (${Math.round(file.size / 1024)} KB)` : "";
-});
-
-async function activeTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  return tab;
-}
-
-document.getElementById("inspect").addEventListener("click", async () => {
-  statusEl.textContent = "กำลังตรวจสอบหน้าเว็บ...";
-  resultEl.textContent = "";
-  try {
-    const tab = await activeTab();
-    if (!tab?.id || !tab.url?.startsWith("https://manager.line.biz/")) {
-      statusEl.textContent = "กรุณาเปิดแท็บ LINE OA Manager ก่อน";
-      resultEl.textContent = "ไปที่ https://manager.line.biz/ แล้วล็อกอิน จากนั้นเปิดส่วนขยายนี้อีกครั้ง";
-      return;
-    }
-    const response = await chrome.tabs.sendMessage(tab.id, { type: "LINE_OA_INSPECT" });
-    if (!response?.ok) throw new Error(response?.error || "ไม่สามารถอ่านหน้าเว็บได้");
-    lastReport = response.report;
-    statusEl.textContent = "ตรวจสอบสำเร็จ • พบองค์ประกอบ " + response.report.controls.length + " รายการ";
-    resultEl.textContent = JSON.stringify(response.report, null, 2);
-  } catch (error) {
-    statusEl.textContent = "ยังเชื่อมต่อหน้าเว็บไม่ได้";
-    resultEl.textContent = String(error) + "\nลองรีเฟรชหน้า LINE OA Manager แล้วกดตรวจสอบอีกครั้ง";
-  }
-});
-
-document.getElementById("copy").addEventListener("click", async () => {
-  if (!lastReport) {
-    statusEl.textContent = "กรุณาตรวจสอบหน้าเว็บก่อน";
-    return;
-  }
-  try {
-    await navigator.clipboard.writeText(JSON.stringify(lastReport, null, 2));
-    statusEl.textContent = "คัดลอกข้อมูลตรวจสอบแล้ว";
-  } catch {
-    statusEl.textContent = "คัดลอกไม่ได้ กรุณาเลือกข้อความในกรอบผลลัพธ์แล้วคัดลอก";
-  }
-});
+const $=id=>document.getElementById(id),statusEl=$("status"),resultEl=$("result"),messageEl=$("message"),imageEl=$("image");
+imageEl.addEventListener("change",()=>{const f=imageEl.files?.[0];$("preview").textContent=f?("เลือกไฟล์: "+f.name+" ("+Math.round(f.size/1024)+" KB)"):"";});
+async function sendToPage(payload){const [t]=await chrome.tabs.query({active:true,currentWindow:true});if(!t?.id||!t.url?.startsWith("https://manager.line.biz/"))throw new Error("กรุณาเปิดและล็อกอิน LINE OA Manager ก่อน");return chrome.tabs.sendMessage(t.id,payload);}
+$("inspect").addEventListener("click",async()=>{try{statusEl.textContent="กำลังตรวจสอบ...";const r=await sendToPage({type:"LINE_OA_INSPECT"});if(!r?.ok)throw new Error(r?.error||"ตรวจสอบไม่ได้");resultEl.textContent=JSON.stringify(r.report,null,2);statusEl.textContent="ตรวจสอบหน้าแชตแล้ว";}catch(e){statusEl.textContent="ตรวจสอบไม่สำเร็จ";resultEl.textContent=String(e);}});
+$("send").addEventListener("click",async()=>{const text=messageEl.value.trim(),file=imageEl.files?.[0];if(!text&&!file){statusEl.textContent="กรุณากรอกข้อความหรือเลือกรูป";return;}if(file&&file.size>8*1024*1024){statusEl.textContent="รูปภาพต้องมีขนาดไม่เกิน 8MB";return;}try{statusEl.textContent="กำลังเตรียมข้อมูลในแชต...";let image=null;if(file){const url=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file);});image={name:file.name,type:file.type,data:String(url).split(",")[1]};}const p=await sendToPage({type:"LINE_OA_PREPARE",text,image});if(!p?.ok)throw new Error(p?.error||"เตรียมข้อมูลไม่สำเร็จ");resultEl.textContent=JSON.stringify(p.diagnostics,null,2);const ok=confirm("โปรดตรวจสอบชื่อผู้รับบนหน้า LINE OA ให้ถูกต้อง\n\n"+(text?"ข้อความ: "+text+"\n":"")+(file?"รูปภาพ: "+file.name+"\n":"")+"\nกด OK เพื่อคลิกปุ่มส่งในแชตที่เปิดอยู่");if(!ok){statusEl.textContent="ยกเลิกแล้ว — ยังไม่ได้กดส่ง";return;}statusEl.textContent="กำลังส่ง...";const r=await sendToPage({type:"LINE_OA_SEND",confirmed:true});if(!r?.ok)throw new Error(r?.error||"ส่งไม่สำเร็จ");statusEl.textContent=r.message;resultEl.textContent+="\n\n"+r.message;}catch(e){statusEl.textContent="หยุดการส่ง";resultEl.textContent=String(e);}});
