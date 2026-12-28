@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LINE OA Helper</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <header><div class="mark">LINE</div><div><h1>LINE OA Helper</h1><p>เครื่องมือช่วยส่งข้อความผ่าน Chrome</p></div></header>
+    <section class="status" id="status">กำลังตรวจสอบแท็บปัจจุบัน...</section>
+    <label for="message">ข้อความที่ต้องการเตรียม</label>
+    <textarea id="message" rows="5" placeholder="พิมพ์ข้อความที่นี่..."></textarea>
+    <label for="image">แนบรูปภาพ (ถ้ามี)</label>
+    <input id="image" type="file" accept="image/*">
+    <div id="preview" class="preview"></div>
+    <button id="inspect" class="primary">ตรวจสอบหน้า LINE OA</button>
+    <button id="copy" class="secondary">คัดลอกข้อมูลตรวจสอบ</button>
+    <pre id="result">เปิดหน้า https://manager.line.biz/ และล็อกอินก่อนใช้งาน</pre>
+    <p class="note">รุ่นทดลอง: ตรวจสอบหน้าเว็บและเตรียมข้อมูลได้ ยังไม่กดส่งจริงจนกว่าจะยืนยันตำแหน่งช่องแชทและปุ่มส่งจากหน้าเว็บจริง</p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
